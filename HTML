@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tukio — Asistente</title>
+  <style>
+    :root {
+      --bg: #0c0d10;
+      --panel: #14161b;
+      --border: #262a34;
+      --text: #f1f3f7;
+      --muted: #9aa2b2;
+      --accent: #e6e8ec;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+    .tukio-app {
+      width: 100%;
+      max-width: 720px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 540px;
+    }
+    .tukio-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tukio-header img {
+      width: 40px;
+      height: 40px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .tukio-title { font-weight: 600; font-size: 16px; letter-spacing: 0.04em; }
+    .tukio-sub { font-size: 12px; color: var(--muted); }
+    .tukio-messages {
+      flex: 1;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      max-height: 420px;
+    }
+    .msg {
+      padding: 11px 14px;
+      border-radius: 12px;
+      line-height: 1.45;
+      font-size: 14px;
+      max-width: 85%;
+      white-space: pre-wrap;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #232834;
+      border: 1px solid #353c4d;
+    }
+    .msg.tukio {
+      align-self: flex-start;
+      background: #0f1116;
+      border: 1px solid var(--border);
+    }
+    .tukio-form {
+      display: flex;
+      gap: 8px;
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: #101217;
+    }
+    .tukio-input {
+      flex: 1;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 14px;
+      outline: none;
+    }
+    .tukio-input:focus { border-color: var(--accent); }
+    .tukio-btn {
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: 10px;
+      padding: 0 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tukio-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .tukio-footer {
+      padding: 8px 16px 12px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="tukio-app">
+    <div class="tukio-header">
+      <!-- Reemplazá src por la URL pública de tu logo de Tukio -->
+      <img src="TU_URL_LOGO_TUKIO.jpg" alt="Logo Tukio" />
+      <div>
+        <div class="tukio-title">TUKIO</div>
+        <div class="tukio-sub">Asistente del ecosistema federicomayorga.ar</div>
+      </div>
+    </div>
+
+    <div id="messages" class="tukio-messages">
+      <div class="msg tukio">Hola, soy Tukio. ¿En qué te puedo ayudar hoy?</div>
+    </div>
+
+    <form id="chat-form" class="tukio-form">
+      <input
+        id="prompt-input"
+        class="tukio-input"
+        type="text"
+        placeholder="Escribí tu consulta para Tukio..."
+        autocomplete="off"
+        required
+      />
+      <button id="send-btn" class="tukio-btn" type="submit">Enviar</button>
+    </form>
+
+    <div class="tukio-footer">
+      Motor de IA: Gemini · © 2026 El Tucu Mayorga
+    </div>
+  </div>
+
+  <script>
+    // Cambiá esta URL por tu backend desplegado (ej. https://tu-api.onrender.com/api/tukio)
+    const API_URL = "https://TU_BACKEND_URL/api/tukio";
+
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("prompt-input");
+    const sendBtn = document.getElementById("send-btn");
+    const messagesEl = document.getElementById("messages");
+    const history = [];
+
+    function appendMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return div;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+
+      appendMessage("user", text);
+      input.value = "";
+      sendBtn.disabled = true;
+      const loadingMsg = appendMessage("tukio", "Pensando...");
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, history: history.slice(-8) }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Error de conexión");
+
+        loadingMsg.textContent = data.reply || "Sin respuesta.";
+        history.push({ role: "user", parts: [{ text }] });
+        history.push({ role: "model", parts: [{ text: loadingMsg.textContent }] });
+      } catch (err) {
+        loadingMsg.textContent = "No pude responder en este momento. Intentá de nuevo.";
+      } finally {
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>
